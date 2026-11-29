@@ -1,0 +1,8 @@
+import { Badge, Empty } from '../../components/ui'
+import { awaitingDecision, inr, when } from '../../lib/derive'
+import type { Application } from '../../lib/store'
+export default function Review({ apps, go }: { apps: Application[]; go: (t: string, id?: string) => void }) {
+  const wait = apps.filter(awaitingDecision), done = apps.filter(a => a.decision).sort((x, y) => +new Date(y.decision!.at) - +new Date(x.decision!.at))
+  return <><section className="panel"><h2 className="h2 mb-1">Awaiting your decision</h2><p className="mb-3 text-xs text-mute">Assessed by the model. The decision is yours.</p>{wait.length ? wait.map(a => <div key={a.id} className="flex flex-wrap items-center gap-3 border-t border-line py-3 text-sm"><div className="mr-auto">{a.profile.name}<span className="block text-xs text-mute">{a.id} · {inr(a.amount)} · assessed {when(a.assessment!.at)}</span></div>{a.assessment?.risk && <Badge t={String(a.assessment.risk)} />}<button className="btn-pr" onClick={() => go('assess', a.id)}>Open</button></div>) : <Empty>No assessed applications are waiting for a decision.</Empty>}</section>
+    <section className="panel"><h2 className="h2 mb-3">Decisions recorded</h2>{done.length ? done.map(a => <div key={a.id} className="border-t border-line py-3 text-sm"><div className="flex items-center gap-2"><b>{a.profile.name}</b><Badge t={a.decision!.action} /><span className="ml-auto text-xs text-mute">{when(a.decision!.at)}</span></div><p className="mt-1 text-mute">{a.id} · Remarks: {a.decision!.remarks || 'none'}</p></div>) : <Empty>No decisions recorded yet.</Empty>}</section></>
+}

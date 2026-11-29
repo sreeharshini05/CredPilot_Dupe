@@ -1,0 +1,23 @@
+import { useState } from 'react'
+import { Badge, Empty } from '../../components/ui'
+import { Bars, Donut, RISK_COLOR, STATUS_COLOR } from '../../components/charts'
+import { events, inr, monthly, needsAttention, when } from '../../lib/derive'
+import type { Application } from '../../lib/store'
+export default function Overview({ apps, go }: { apps: Application[]; go: (t: string, id?: string) => void }) {
+  const [amt, setAmt] = useState(false); const n = (s: string) => apps.filter(a => a.status === s).length
+  const kpi: [string, number, string][] = [['Total applications', apps.length, 'border-navy-2'], ['Awaiting assessment', apps.filter(a => a.status === 'Submitted' && !a.assessment).length, 'border-slate-400'], ['Under review', n('Under review'), 'border-amber'], ['Approved', n('Approved'), 'border-down'], ['Rejected', n('Rejected'), 'border-danger']]
+  const risks = [...new Set(apps.filter(a => a.assessment?.risk).map(a => String(a.assessment!.risk)))].map(l => ({ label: l, value: apps.filter(a => String(a.assessment?.risk) === l).length, color: RISK_COLOR(l) }))
+  const pend = apps.filter(needsAttention), ev = events(apps).slice(0, 6), tm = monthly(apps, amt)
+  return <>
+    <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">{kpi.map(([l, v, c]) => <div key={l} className={`rounded-xl border border-line border-t-4 bg-white p-4 ${c}`}><b className="font-serif text-3xl font-extrabold">{v}</b><p className="text-xs text-mute">{l}</p></div>)}</div>
+    <div className="grid gap-4 lg:grid-cols-3">
+      <section className="panel"><h2 className="h2 mb-3">Risk distribution</h2>{risks.length ? <Donut data={risks} /> : <Empty>No assessed applications yet. Risk classes appear after the model responds.</Empty>}</section>
+      <section className="panel"><h2 className="h2 mb-3">Application status</h2>{apps.length ? <Donut data={Object.keys(STATUS_COLOR).map(s => ({ label: s, value: n(s), color: STATUS_COLOR[s] }))} /> : <Empty>No applications yet.</Empty>}</section>
+      <section className="panel"><div className="mb-3 flex items-center justify-between"><h2 className="h2">Application trend</h2><div className="flex overflow-hidden rounded-lg border border-line text-xs">{[['Count', false], ['Amount', true]].map(([l, v]) => <button key={String(l)} onClick={() => setAmt(v as boolean)} className={`px-2.5 py-1 ${amt === v ? 'bg-navy text-white' : ''}`}>{l as string}</button>)}</div></div>{apps.length ? <Bars data={tm} fmt={amt ? inr : undefined} /> : <Empty>No data yet.</Empty>}</section></div>
+    <div className="grid gap-4 lg:grid-cols-[1.7fr_1fr]">
+      <section className="panel !p-0"><div className="flex items-center justify-between p-5 pb-3"><h2 className="h2">Recent applications</h2><button className="text-sm text-navy-2 underline" onClick={() => go('apps')}>View all</button></div>
+        {apps.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50"><tr><th className="th">ID</th><th className="th">Business</th><th className="th">Submitted</th><th className="th">Credit score</th><th className="th">Risk</th><th className="th">Status</th><th className="th" /></tr></thead>
+          <tbody>{apps.slice(0, 6).map(a => <tr key={a.id} className="border-t border-line hover:bg-slate-50"><td className="px-3 py-2.5 font-medium">{a.id}</td><td className="px-3">{a.profile.name}</td><td className="px-3 text-mute">{when(a.createdAt)}</td><td className="px-3">{a.features.credit_score}</td><td className="px-3">{a.assessment?.risk ? <Badge t={String(a.assessment.risk)} /> : <span className="text-mute">Not assessed</span>}</td><td className="px-3"><Badge t={a.status} /></td><td className="px-3"><button className="btn !py-1" onClick={() => go('assess', a.id)}>View details</button></td></tr>)}</tbody></table></div> : <div className="px-5 pb-5"><Empty>No applications yet. They appear when an MSME submits one.</Empty></div>}</section>
+      <div><section className="panel"><h2 className="h2 mb-2">Pending reviews</h2>{pend.length ? pend.slice(0, 5).map(a => <button key={a.id} onClick={() => go('assess', a.id)} className="flex w-full items-center justify-between border-b border-line py-2 text-left text-sm last:border-0"><span>{a.profile.name}<span className="block text-xs text-mute">{a.id} · {inr(a.amount)}</span></span><Badge t={a.status} /></button>) : <Empty>Nothing needs attention.</Empty>}</section>
+        <section className="panel"><h2 className="h2 mb-2">Recent activity</h2>{ev.length ? ev.map((e, i) => <div key={i} className="border-b border-line py-2 text-sm last:border-0">{e.text}<span className="block text-xs text-mute">{when(e.at)} · {e.id}</span></div>) : <Empty>No activity yet.</Empty>}</section></div></div></>
+}

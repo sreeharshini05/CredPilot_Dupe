@@ -1,0 +1,12 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+@layer components{
+ .inp{@apply w-full rounded-[10px] border border-line bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal2/60}
+ .inp.bad{@apply border-danger}
+ .btn{@apply rounded-[10px] border border-line bg-white px-4 py-2 text-sm font-medium text-ink hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal2 disabled:opacity-50}
+ .btn-pr{@apply rounded-[10px] bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-2 focus-visible:ring-2 focus-visible:ring-teal2 disabled:opacity-50}
+ .panel{@apply mb-4 rounded-xl border border-line bg-card p-5 shadow-[0_1px_2px_rgba(16,29,51,.04)]}
+ .lbl{@apply mb-1 block text-xs font-medium text-mute}
+ .th{@apply px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-mute}
+ .h2{@apply font-serif text-base font-bold text-ink}
+}
+body{-webkit-font-smoothing:antialiased}

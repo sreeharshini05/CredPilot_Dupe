@@ -1,0 +1,26 @@
+import type { Prediction } from '../lib/api'
+import { ALL_FIELDS } from '../lib/fields'
+import { inr, norm } from '../lib/derive'
+const N = (f: Record<string, string>, k: string) => Number(f[k])
+const pc = (a: number, b: number) => b > 0 && Number.isFinite(a / b) ? (a / b * 100).toFixed(1) + '%' : '—'
+const Row = ({ l, v, n }: { l: string; v: string; n?: string }) => <div className="flex justify-between gap-3 border-b border-line py-1.5 text-sm last:border-0"><span className="text-mute">{l}{n && <span className="block text-[11px]">{n}</span>}</span><b className="text-right">{v}</b></div>
+export default function Insights({ f, p }: { f: Record<string, string>; p: Prediction }) {
+  const rev = N(f, 'annual_revenue'), exp = N(f, 'annual_expenses'), prof = N(f, 'annual_net_profit'), cr = N(f, 'monthly_bank_credits'), db = N(f, 'monthly_bank_debits'), bal = N(f, 'avg_monthly_bank_balance')
+  const s = [...p.shap].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)), pos = s.filter(x => x.value < 0).slice(0, 4), neg = s.filter(x => x.value > 0).slice(0, 4)
+  const input = (feat: string) => { const fl = ALL_FIELDS.find(x => norm(x.key) === norm(feat) || norm(x.label) === norm(feat)); return fl ? `${fl.kind === 'cur' ? inr(+f[fl.key]) : f[fl.key]}${fl.unit && fl.kind !== 'cur' && fl.kind !== 'sel' ? ' ' + fl.unit : ''}` : '—' }
+  const mx = Math.max(rev, exp, Math.abs(prof), 1)
+  return <div className="grid gap-4 lg:grid-cols-2">
+    <section className="panel"><h2 className="h2">Revenue and expense analysis</h2><p className="mb-3 text-[11px] text-mute">Derived from submitted values, not model output.</p>
+      {[['Revenue', rev, 'bg-navy-2'], ['Expenses', exp, 'bg-amber'], ['Net profit', prof, prof >= 0 ? 'bg-down' : 'bg-danger']].map(([l, v, c]) => <div key={l as string} className="my-2 flex items-center gap-3 text-sm"><span className="w-20 text-mute">{l}</span><div className="h-3 flex-1 rounded bg-slate-100"><div className={`h-3 rounded ${c}`} style={{ width: `${Math.abs(v as number) / mx * 100}%` }} /></div><b className="w-28 text-right">{inr(v as number)}</b></div>)}
+      <Row l="Net margin" v={pc(prof, rev)} /><Row l="Expense ratio" v={pc(exp, rev)} /><Row l="Revenue growth" v={`${f.revenue_growth_rate}%`} /></section>
+    <section className="panel"><h2 className="h2">Cash flow analysis</h2><p className="mb-3 text-[11px] text-mute">Derived from submitted values, not model output.</p>
+      <Row l="Net monthly cash flow" v={inr(cr - db)} n="Credits minus debits" /><Row l="Credits to debits" v={db > 0 ? (cr / db).toFixed(2) + '×' : '—'} /><Row l="Balance cover" v={db > 0 ? (bal / db).toFixed(2) + ' months of debits' : '—'} n="Average balance ÷ monthly debits" /><Row l="Cash flow volatility" v={f.cash_flow_volatility} n="As submitted" /></section>
+    <section className="panel"><h2 className="h2">Financial health and repayment behaviour</h2><p className="mb-3 text-[11px] text-mute">Submitted inputs and simple ratios; the model, not this panel, produces the risk estimate.</p>
+      <Row l="Repayment history score" v={f.repayment_history_score + ' / 100'} /><Row l="Credit score (submitted)" v={f.credit_score} /><Row l="EMI to income ratio" v={f.emi_payment_to_income_ratio} /><Row l="Debt to income ratio" v={f.debt_to_income_ratio} />
+      <Row l="Existing loan vs revenue" v={pc(N(f, 'existing_loan_outstanding'), rev)} /><Row l="Tax paid vs due" v={pc(N(f, 'estimated_annual_tax_paid'), N(f, 'estimated_annual_tax_due'))} /><Row l="GST filing compliance" v={f.gst_filing_compliance_rate + '%'} /><Row l="Payroll compliance" v={f.payroll_compliance_rate + '%'} /></section>
+    <section className="panel"><h2 className="h2 mb-3">Risk factors (from SHAP)</h2><div className="grid gap-3 sm:grid-cols-2">
+      <div><p className="mb-1 text-xs font-semibold text-down">Positive: reduce default risk</p>{pos.length ? pos.map(x => <p key={x.feature} className="text-sm">▼ {x.feature}</p>) : <p className="text-sm text-mute">None returned</p>}</div>
+      <div><p className="mb-1 text-xs font-semibold text-up">Negative: increase default risk</p>{neg.length ? neg.map(x => <p key={x.feature} className="text-sm">▲ {x.feature}</p>) : <p className="text-sm text-mute">None returned</p>}</div></div></section>
+    <section className="panel lg:col-span-2"><h2 className="h2 mb-1">Supporting evidence</h2><p className="mb-3 text-xs text-mute">The strongest model drivers beside the value that was submitted for each.</p>
+      {s.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50"><tr><th className="th">Feature</th><th className="th">Submitted value</th><th className="th">SHAP contribution</th><th className="th">Effect on default risk</th></tr></thead><tbody>{s.slice(0, 6).map(x => <tr key={x.feature} className="border-t border-line"><td className="px-3 py-2">{x.feature}</td><td className="px-3">{input(x.feature)}</td><td className="px-3">{x.value > 0 ? '+' : ''}{x.value.toFixed(3)}</td><td className={`px-3 ${x.value > 0 ? 'text-up' : 'text-down'}`}>{x.value > 0 ? 'Increases' : 'Reduces'}</td></tr>)}</tbody></table></div> : <p className="text-sm text-mute">The model returned no SHAP contributions.</p>}</section></div>
+}
